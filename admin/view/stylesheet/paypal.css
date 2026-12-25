@@ -182,7 +182,7 @@
 	color: #000000;
 	text-align: left;
 }
-.col-form-label span:after {
+.payment-paypal .col-form-label span:after {
 	font-family: 'Font Awesome 5 Free';
     color: #1E91CF;
     content: '\f059';

@@ -2008,6 +2008,29 @@ class PayPal extends \Opencart\System\Engine\Controller {
 					}
 				}
 
+				// The button, Google Pay and Apple Pay do not read the PayPal order above: read it, to know which OpenCart order it was created for
+				if (!empty($paypal_order_id) && empty($paypal_order_info) && !$this->error) {
+					$paypal_order_info = $paypal->getOrder($paypal_order_id);
+				
+					if ($paypal->hasErrors()) {
+						$this->model_extension_paypal_payment_paypal->log($paypal->getErrors(), 'Get Order');
+				
+						$this->error['warning'] = sprintf($this->language->get('error_payment'), $this->url->link('information/contact', 'language=' . $this->config->get('config_language')));
+					}
+				}
+				
+				// The PayPal order must be the one created for this OpenCart order: the customer may have started another order in another tab since
+				if (!empty($paypal_order_id) && !$this->error) {
+					$invoice_id = (isset($paypal_order_info['purchase_units'][0]['invoice_id']) ? explode('_', $paypal_order_info['purchase_units'][0]['invoice_id']) : array());
+					$invoice_order_id = (int)reset($invoice_id);
+				
+					if (!$invoice_order_id || ($invoice_order_id != (int)$this->session->data['order_id'])) {
+						$this->model_extension_paypal_payment_paypal->log(array('paypal_order_id' => $paypal_order_id, 'invoice_order_id' => $invoice_order_id, 'session_order_id' => (int)$this->session->data['order_id']), 'Order Changed');
+				
+						$this->error['warning'] = sprintf($this->language->get('error_order_changed'), $this->url->link('checkout/checkout', 'language=' . $this->config->get('config_language')));
+					}
+				}
+				
 				if (!empty($paypal_order_id) && !$this->error) {				
 					if ($transaction_method == 'authorize') {
 						$result = $paypal->setOrderAuthorize($paypal_order_id);
@@ -5064,6 +5087,18 @@ class PayPal extends \Opencart\System\Engine\Controller {
 						$this->error['warning'] .= ' ' . sprintf($this->language->get('error_payment'), $this->url->link('information/contact', 'language=' . $this->config->get('config_language')));
 					}
 				
+					// The PayPal order must be the one created for this OpenCart order: the customer may have started another order in another tab since
+					if (!$this->error) {
+						$invoice_id = (isset($paypal_order_info['purchase_units'][0]['invoice_id']) ? explode('_', $paypal_order_info['purchase_units'][0]['invoice_id']) : array());
+						$invoice_order_id = (int)reset($invoice_id);
+					
+						if (!$invoice_order_id || ($invoice_order_id != (int)$order_id)) {
+							$this->model_extension_paypal_payment_paypal->log(array('paypal_order_id' => $paypal_order_id, 'invoice_order_id' => $invoice_order_id, 'session_order_id' => (int)$order_id), 'Order Changed');
+					
+							$this->error['warning'] = sprintf($this->language->get('error_order_changed'), $this->url->link('checkout/checkout', 'language=' . $this->config->get('config_language')));
+						}
+					}
+					
 					if (!$this->error) {				
 						if ($transaction_method == 'authorize') {
 							$result = $paypal->setOrderAuthorize($paypal_order_id);
@@ -6041,7 +6076,7 @@ class PayPal extends \Opencart\System\Engine\Controller {
 		if (version_compare((string)VERSION, '4.0.2.0', '>=')) {
 			return (int)oc_strlen($str);
 		} elseif (version_compare((string)VERSION, '4.0.1.0', '>=')) {
-			return (int)Helper\Utf8\strlen($str);
+			return (int)\Opencart\System\Helper\Utf8\strlen($str);
 		} else {
 			return (int)utf8_strlen($str);
 		}
